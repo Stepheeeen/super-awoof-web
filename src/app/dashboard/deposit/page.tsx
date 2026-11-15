@@ -9,11 +9,21 @@ import { baseUrl, getAccessToken, getUser } from "@/lib/constants";
 import { canDeposit } from "@/lib/features";
 import { ArrowDownUp, X, ChevronLeft } from "lucide-react";
 
+/**
+ * Card-bought coins are priced at a flat 40 naira each.
+ *
+ * That matches the daily subscription exactly and sits above the weekly and
+ * monthly tiers, so buying with a card is never cheaper than subscribing --
+ * it is the convenience option, and priced as one. Changing the rate means
+ * changing NAIRA_PER_COIN; the packs derive from it.
+ */
+const NAIRA_PER_COIN = 40;
+
 const PACKAGES = [
-  { id: "starter", name: "Starter Pack", coins: 10, price: 250, badge: null },
-  { id: "classic", name: "Classic Pack", coins: 40, price: 1000, badge: "Popular" },
-  { id: "booster", name: "Win Booster", coins: 100, price: 2500, badge: null },
-  { id: "roller", name: "High Roller", coins: 200, price: 5000, badge: "Best Value" },
+  { id: "starter", name: "Starter Pack", coins: 10, price: 10 * NAIRA_PER_COIN, badge: null },
+  { id: "classic", name: "Classic Pack", coins: 40, price: 40 * NAIRA_PER_COIN, badge: "Popular" },
+  { id: "booster", name: "Win Booster", coins: 100, price: 100 * NAIRA_PER_COIN, badge: null },
+  { id: "roller", name: "High Roller", coins: 200, price: 200 * NAIRA_PER_COIN, badge: "Best Value" },
 ];
 
 const CoinStackIcon = ({ size = 48, active = false }: { size?: number; active?: boolean }) => {

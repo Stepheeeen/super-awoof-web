@@ -90,6 +90,14 @@ interface SlotMachineProps {
 export const SlotMachine = ({ coins, onNoCoins, onSpin }: SlotMachineProps) => {
   const [reels, setReels] = useState<string[][]>(PLACEHOLDER_REELS);
   const [spinning, setSpinning] = useState(false);
+  // The last reel is still turning with a win on the line.
+  const [anticipating, setAnticipating] = useState(false);
+  // Two of three matched: a loss, but not a nothing.
+  const [nearMiss, setNearMiss] = useState(false);
+  // Losses since the last win, so the player can see they are building up to
+  // something rather than throwing coins into silence.
+  const [streak, setStreak] = useState(0);
+  const [winAmount, setWinAmount] = useState(0);
   const [result, setResult] = useState<"win" | "lose" | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -170,11 +178,27 @@ export const SlotMachine = ({ coins, onNoCoins, onSpin }: SlotMachineProps) => {
     return null;
   };
 
+  /**
+   * Short buzz on a phone. Silent everywhere else, and never fatal.
+   *
+   * Touch is the one feedback channel that still works when the player has
+   * the sound off, which on a commute is most of them.
+   */
+  const buzz = (pattern: number | number[]) => {
+    try {
+      navigator.vibrate?.(pattern);
+    } catch {
+      // Unsupported; the visuals carry it.
+    }
+  };
+
   const spin = async () => {
     if (coins <= 0) { onNoCoins(); return; }
     if (spinning) return;
     setSpinning(true);
     setResult(null);
+    setNearMiss(false);
+    setAnticipating(false);
 
     setActiveReels([true, true, true]);
     const spinSoundInstance = playSynthSound("spin");
@@ -185,25 +209,42 @@ export const SlotMachine = ({ coins, onNoCoins, onSpin }: SlotMachineProps) => {
       );
     }, 80);
 
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
     try {
       const res = await onSpin();
       if (!res || !res.reels) throw new Error("Invalid spin result");
 
-      // Reel 1 stops
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      // The first two reels land quickly. Most spins are losses, and making
+      // the player sit through the same 1.6s every time is what turns a game
+      // into a chore -- the routine spin is now noticeably snappier.
+      await wait(520);
       setActiveReels([false, true, true]);
       playSynthSound("stop");
+      buzz(12);
       setReels((prev) => [res.reels[0], prev[1], prev[2]]);
 
-      // Reel 2 stops
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await wait(300);
       setActiveReels([false, false, true]);
       playSynthSound("stop");
+      buzz(12);
       setReels((prev) => [prev[0], res.reels[1], prev[2]]);
 
-      // Reel 3 stops
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      // When the first two match, the last reel decides a win. Holding it
+      // spinning for a beat longer is the whole drama of a slot machine, and
+      // costs nothing: the outcome was settled on the server before the reels
+      // even started.
+      const onTheEdge = res.reels[0] === res.reels[1];
+      if (onTheEdge) {
+        setAnticipating(true);
+        buzz([0, 40, 60, 40]);
+        await wait(1100);
+      } else {
+        await wait(300);
+      }
+
       setActiveReels([false, false, false]);
+      setAnticipating(false);
       clearInterval(interval);
       spinSoundInstance?.stop();
       playSynthSound("stop");
@@ -211,12 +252,36 @@ export const SlotMachine = ({ coins, onNoCoins, onSpin }: SlotMachineProps) => {
 
       storeReels(res.reels);
       setResult(res.isWin ? "win" : "lose");
-      if (res.isWin && audioRef.current) audioRef.current.play().catch(() => {});
-      setTimeout(() => setResult(null), 3000);
+
+      // Two of three is a near miss, and worth saying out loud. Treating it
+      // like any other loss throws away the most motivating moment the game
+      // produces.
+      const twoAlike =
+        !res.isWin &&
+        (res.reels[0] === res.reels[1] ||
+          res.reels[1] === res.reels[2] ||
+          res.reels[0] === res.reels[2]);
+      setNearMiss(twoAlike);
+
+      if (res.isWin) {
+        setWinAmount(res.amount || 0);
+        setStreak(0);
+        buzz([0, 80, 60, 80, 60, 160]);
+        if (audioRef.current) audioRef.current.play().catch(() => {});
+      } else {
+        setStreak((n) => n + 1);
+        if (twoAlike) buzz([0, 30, 40, 30]);
+      }
+
+      setTimeout(() => {
+        setResult(null);
+        setNearMiss(false);
+      }, res.isWin ? 4200 : 2200);
     } catch (err) {
       clearInterval(interval);
       spinSoundInstance?.stop();
       setActiveReels([false, false, false]);
+      setAnticipating(false);
       setResult("lose");
     } finally {
       setSpinning(false);
@@ -241,10 +306,14 @@ export const SlotMachine = ({ coins, onNoCoins, onSpin }: SlotMachineProps) => {
         style={{
           width: "100%",
           background: "var(--surface)",
-          border: "1px solid var(--border)",
+          border: anticipating ? "1px solid rgba(255,194,77,0.55)" : "1px solid var(--border)",
           borderRadius: 28,
           overflow: "hidden",
           position: "relative",
+          // Two reels already match, so the third decides it. The machine
+          // leaning in is the cheapest drama in the game.
+          boxShadow: anticipating ? "0 0 0 4px rgba(255,194,77,0.10), 0 0 40px rgba(255,194,77,0.22)" : "none",
+          transition: "box-shadow 0.35s ease, border-color 0.35s ease",
         }}
       >
         {/* Win Banner */}
@@ -262,12 +331,53 @@ export const SlotMachine = ({ coins, onNoCoins, onSpin }: SlotMachineProps) => {
             }}
             className="anim-fade-up"
           >
-            <div style={{ textAlign: "center" }}>
-              <p style={{ fontSize: 14, color: "var(--green)", fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase", marginBottom: 8 }}>
-                Jackpot 🎉
+            <div style={{ textAlign: "center", padding: "0 16px" }}>
+              <p style={{ fontSize: 13, color: "var(--green)", fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase", marginBottom: 6 }}>
+                Three in a row
               </p>
-              <p className="font-display" style={{ fontSize: 48, color: "white" }}>You Won!</p>
+              {/* The amount is the reward. Saying only "You won!" makes the
+                  player go hunting for the number that matters. */}
+              <p className="font-display" style={{ fontSize: 52, color: "white", lineHeight: 1 }}>
+                &#8358;{winAmount.toLocaleString()}
+              </p>
+              <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 10 }}>
+                Paid into your wallet
+              </p>
             </div>
+          </div>
+        )}
+
+        {/* Near miss: two of three. A loss, but the player was in it, and
+            saying so is what keeps the next spin interesting. */}
+        {nearMiss && result === "lose" && (
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: 16,
+              zIndex: 10,
+              display: "flex",
+              justifyContent: "center",
+              pointerEvents: "none",
+            }}
+            className="anim-fade-up"
+          >
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: "0.14em",
+                textTransform: "uppercase",
+                color: "#FFC24D",
+                background: "rgba(255,194,77,0.12)",
+                border: "1px solid rgba(255,194,77,0.3)",
+                borderRadius: 999,
+                padding: "7px 16px",
+              }}
+            >
+              So close — two matched
+            </span>
           </div>
         )}
 
@@ -362,7 +472,11 @@ export const SlotMachine = ({ coins, onNoCoins, onSpin }: SlotMachineProps) => {
           style={{ fontSize: 18, letterSpacing: "0.06em" }}
         >
           {spinning ? (
-            <div className="spinner" />
+            anticipating ? (
+              <span style={{ letterSpacing: "0.14em" }}>Hold on&hellip;</span>
+            ) : (
+              <div className="spinner" />
+            )
           ) : (
             "Spin"
           )}
@@ -383,6 +497,14 @@ export const SlotMachine = ({ coins, onNoCoins, onSpin }: SlotMachineProps) => {
           <span style={{ fontSize: 12, color: "var(--muted)" }}>
             {coins} coin{coins !== 1 ? "s" : ""} left
           </span>
+          {streak >= 3 ? (
+            <>
+              <span style={{ color: "var(--border)" }}>&bull;</span>
+              <span style={{ fontSize: 12, color: "#FFC24D", fontWeight: 600 }}>
+                {streak} spins since a win
+              </span>
+            </>
+          ) : null}
         </div>
       </div>
     </div>

@@ -8,7 +8,9 @@ import { Modal } from "@/components/Modal";
 import { OutOfSpinsModal } from "@/components/OutOfSpinsModal";
 import { ToastProvider, useToast } from "@/context/ToastContext";
 import { baseUrl, getUser, getAccessToken, setUser } from "@/lib/constants";
-import { canDeposit } from "@/lib/features";
+import { canDeposit, isVasSubscriber } from "@/lib/features";
+import { WinnersTicker } from "@/components/WinnersTicker";
+import { ResubscribeModal } from "@/components/ResubscribeModal";
 
 function Dashboard() {
   const router = useRouter();
@@ -16,11 +18,29 @@ function Dashboard() {
   const [user, setUserState] = useState<any>(null);
   const [depositModal, setDepositModal] = useState(false);
   const [outOfSpinsModal, setOutOfSpinsModal] = useState(false);
+  const [resubscribeModal, setResubscribeModal] = useState(false);
+
+  /**
+   * True when a carrier subscriber's cycle has run out.
+   *
+   * endOfSubscription is the carrier's own expiry, so this is the moment the
+   * player stops receiving coins -- and the moment they are most likely to
+   * drift away without a way back in front of them.
+   */
+  const subscriptionLapsed = (u: any): boolean => {
+    if (!u || !isVasSubscriber(u)) return false;
+    if (!u.endOfSubscription) return true;
+    const ends = new Date(u.endOfSubscription).getTime();
+    return Number.isFinite(ends) && ends < Date.now();
+  };
 
   // Out of coins: players who can buy more see the balance/deposit modal, the
   // rest see the out-of-spins modal instead of being bounced to the wallet.
   const handleNoCoins = () => {
-    if (canDeposit(user)) setDepositModal(true);
+    // A lapsed subscriber needs a renewal, not a wallet. Offering anything
+    // else here is the difference between a player coming back and not.
+    if (subscriptionLapsed(user)) setResubscribeModal(true);
+    else if (canDeposit(user)) setDepositModal(true);
     else setOutOfSpinsModal(true);
   };
 
@@ -31,6 +51,13 @@ function Dashboard() {
       return;
     }
     setUserState(u);
+
+    // Surfaced on arrival rather than waiting for them to press Spin and be
+    // refused: the lapse is the reason they have nothing to play with.
+    if (subscriptionLapsed(u) && (u.coins ?? 0) <= 0) {
+      setResubscribeModal(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 
   const handleSpin = async () => {
@@ -122,6 +149,10 @@ function Dashboard() {
 
       {/* Slot Machine Stage */}
       <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px 20px", overflow: "hidden" }}>
+        <div style={{ display: "flex", justifyContent: "center", width: "100%", marginBottom: 14 }}>
+          <WinnersTicker />
+        </div>
+
         <SlotMachine
           coins={user?.coins ?? 0}
           onNoCoins={handleNoCoins}
@@ -205,6 +236,13 @@ function Dashboard() {
           </div>
         </div>
       </Modal>
+
+      <ResubscribeModal
+        visible={resubscribeModal}
+        onClose={() => setResubscribeModal(false)}
+        phone={user?.phone}
+        lapsed={subscriptionLapsed(user)}
+      />
 
       {/* Out of Spins Modal (players who cannot buy coins) */}
       <OutOfSpinsModal
