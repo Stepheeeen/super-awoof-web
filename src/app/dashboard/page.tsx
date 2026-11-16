@@ -148,7 +148,21 @@ function Dashboard() {
       </header>
 
       {/* Slot Machine Stage */}
-      <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: "16px 20px", overflow: "hidden" }}>
+      {/* A flex row by default, which was fine while the machine was its only
+          child. Adding the winners ticker beside it laid the two out side by
+          side and crushed the game into a corner, so the direction is now
+          stated rather than relied upon. */}
+      <div
+        style={{
+          flex: 1,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "16px 20px",
+          overflow: "hidden",
+        }}
+      >
         <div style={{ display: "flex", justifyContent: "center", width: "100%", marginBottom: 14 }}>
           <WinnersTicker />
         </div>
