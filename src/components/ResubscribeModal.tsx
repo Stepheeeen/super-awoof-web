@@ -27,7 +27,6 @@ const PLANS = [
 
 type Instructions = {
   msg: string;
-  ussd: string;
   shortCode: string;
   keyword: string;
   redirectUrl?: string | null;
@@ -79,7 +78,6 @@ export const ResubscribeModal = ({
 
       setInstructions({
         msg: data.msg,
-        ussd: data.ussd ?? "*920*20138#",
         shortCode: data.shortCode ?? "20138",
         keyword: data.keyword ?? "SA1",
         redirectUrl: data.redirectUrl ?? null,
@@ -188,13 +186,13 @@ export const ResubscribeModal = ({
               }}
             >
               <span style={{ fontSize: 12, color: "var(--muted)" }}>
-                {instructions.redirectUrl ? "Or dial" : "Dial"}
+                {instructions.redirectUrl ? "Or subscribe by SMS" : "Subscribe by SMS"}
               </span>
               <span className="font-display" style={{ fontSize: 23, color: "var(--green)" }}>
-                {instructions.ussd}
+                {instructions.keyword} to {instructions.shortCode}
               </span>
               <span style={{ fontSize: 12, color: "var(--muted)" }}>
-                or text <strong style={{ color: "white" }}>{instructions.keyword}</strong> to{" "}
+                Send <strong style={{ color: "white" }}>{instructions.keyword}</strong> to{" "}
                 <strong style={{ color: "white" }}>{instructions.shortCode}</strong>, and choose{" "}
                 <strong style={{ color: "white" }}>
                   {selected.name} (&#8358;{selected.price})
@@ -210,7 +208,12 @@ export const ResubscribeModal = ({
             ) : null}
 
             <a
-              href={`tel:${instructions.ussd.replace(/#/g, "%23")}`}
+              href={`sms:${instructions.shortCode}${
+                typeof navigator !== "undefined" &&
+                /iP(hone|ad|od)/.test(navigator.userAgent)
+                  ? "&"
+                  : "?"
+              }body=${encodeURIComponent(instructions.keyword)}`}
               style={{
                 textAlign: "center",
                 fontSize: 13,
@@ -223,7 +226,7 @@ export const ResubscribeModal = ({
                 justifyContent: "center",
               }}
             >
-              Open dialler
+              Open messages
             </a>
           </>
         )}

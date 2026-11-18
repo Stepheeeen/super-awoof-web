@@ -36,7 +36,6 @@ function SubscribeForm() {
   const [instructions, setInstructions] = useState<{
     msg: string;
     shortCode: string;
-    ussd: string;
     keyword: string;
     // The carrier checkout page, when one is configured for this plan. It is
     // the primary route but not a universal one, so it is offered alongside
@@ -100,7 +99,6 @@ function SubscribeForm() {
       setInstructions({
         msg: data.msg,
         shortCode: data.shortCode ?? "20138",
-        ussd: data.ussd ?? "*920*20138#",
         keyword: data.keyword ?? "SA1",
         redirectUrl: data.redirectUrl ?? null,
         needsMobileData: !!data.checkoutNeedsMobileData,
@@ -275,6 +273,9 @@ function SubscribeForm() {
                 </p>
               ) : null}
 
+              {/* The SMS keyword, shown only when the online route is not
+                  available on this connection or for this plan. The USSD code
+                  used to lead here and has been removed: it did not work. */}
               <div
                 style={{
                   border: "1px solid var(--border)",
@@ -286,24 +287,24 @@ function SubscribeForm() {
                 }}
               >
                 <div style={{ fontSize: 13, color: "var(--muted)" }}>
-                  {instructions.redirectUrl ? "Or dial" : "Dial"}
+                  {instructions.redirectUrl ? "Or subscribe by SMS" : "Subscribe by SMS"}
                 </div>
                 <div className="font-display" style={{ fontSize: 26, color: "var(--green)" }}>
-                  {instructions.ussd}
+                  {instructions.keyword} to {instructions.shortCode}
                 </div>
                 <div style={{ fontSize: 13, color: "var(--muted)" }}>
-                  or text <strong style={{ color: "white" }}>{instructions.keyword}</strong> to{" "}
-                  <strong style={{ color: "white" }}>{instructions.shortCode}</strong>
+                  Send <strong style={{ color: "white" }}>{instructions.keyword}</strong> as a text
+                  message to <strong style={{ color: "white" }}>{instructions.shortCode}</strong>
                 </div>
                 {instructions.planLabel ? (
                   <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.6, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
                     Choose <strong style={{ color: "white" }}>{instructions.planLabel}</strong> when
-                    the menu opens — the code cannot pick your plan for you.
+                    the menu replies — the keyword cannot pick your plan for you.
                   </div>
                 ) : null}
               </div>
               <a
-                href={`tel:${instructions.ussd.replace(/#/g, "%23")}`}
+                href={`sms:${instructions.shortCode}${smsBodySeparator()}body=${encodeURIComponent(instructions.keyword)}`}
                 style={{
                   textAlign: "center",
                   fontSize: 14,
@@ -312,7 +313,7 @@ function SubscribeForm() {
                   textDecoration: "none",
                 }}
               >
-                Open dialler
+                Open messages
               </a>
 
               <Button
@@ -399,6 +400,16 @@ function SubscribeForm() {
     </div>
   );
 }
+
+
+/**
+ * iOS expects `sms:<number>&body=`, Android expects `sms:<number>?body=`.
+ * Getting it wrong on iOS opens a blank message with no recipient.
+ */
+const smsBodySeparator = () =>
+  typeof navigator !== "undefined" && /iP(hone|ad|od)/.test(navigator.userAgent)
+    ? "&"
+    : "?";
 
 export default function SubscribePage() {
   return (
