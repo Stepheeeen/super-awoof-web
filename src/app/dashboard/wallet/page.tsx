@@ -68,10 +68,12 @@ function WalletContent() {
        * bank app expecting a credit, and when it is not there hours later the
        * conclusion they reach is that they have been robbed.
        *
-       * No timeframe and no "we'll text you" promise until both are real.
+       * The 24-hour figure and the SMS are both promises the product now
+       * actually keeps: payoutPaidSms fires from wallet.service the moment a
+       * withdrawal reaches `paid`, by either route.
        */
       showToast(
-        `Request received. We're reviewing your ₦${payload.amount.toLocaleString()} withdrawal. Track it under Transaction History.`,
+        `Request received. Your ₦${payload.amount.toLocaleString()} withdrawal is usually paid within 24 hours, and we'll text you when it lands.`,
         "success",
       );
       setShowModal(false);
