@@ -7,6 +7,7 @@ import { Input } from "@/components/Input";
 import { Button } from "@/components/Button";
 import { ToastProvider, useToast } from "@/context/ToastContext";
 import { baseUrl } from "@/lib/constants";
+import { apiErrorMessage } from "@/lib/apiError";
 
 const RESET_URL = `${baseUrl}/account/request-password-reset`;
 
@@ -32,7 +33,7 @@ function ForgotPasswordForm() {
         setTimeout(() => router.push("/auth/forgot-password/otp"), 1200);
       }
     } catch (error: any) {
-      showToast(error.response?.data?.message || "Failed to send reset link. Please check your email.", "error");
+      showToast(apiErrorMessage(error, "Failed to send reset link. Please check your email."), "error");
     } finally {
       setLoading(false);
     }

@@ -8,6 +8,8 @@ import { Button } from "@/components/Button";
 import { ToastProvider, useToast } from "@/context/ToastContext";
 import { baseUrl } from "@/lib/constants";
 import { attributionPayload } from "@/lib/attribution";
+import { passwordProblem, PASSWORD_HINT } from "@/lib/password";
+import { apiErrorMessage } from "@/lib/apiError";
 
 function SignUpEmailForm() {
   const router = useRouter();
@@ -32,8 +34,9 @@ function SignUpEmailForm() {
       showToast("Please enter a valid email address.", "error");
       return;
     }
-    if (password.length < 8) {
-      showToast("Password must be at least 8 characters long.", "error");
+    const pwProblem = passwordProblem(password);
+    if (pwProblem) {
+      showToast(pwProblem, "error");
       return;
     }
     if (password !== confirmPassword) {
@@ -55,12 +58,7 @@ function SignUpEmailForm() {
       localStorage.setItem("isNewAccount", "true");
       setTimeout(() => router.push("/auth/otp"), 1200);
     } catch (error: any) {
-      showToast(
-        error.response?.data?.message ||
-          error.response?.data?.error ||
-          "Registration failed. Try again.",
-        "error",
-      );
+      showToast(apiErrorMessage(error, "Registration failed. Try again."), "error");
     } finally {
       setLoading(false);
     }
@@ -178,13 +176,33 @@ function SignUpEmailForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-            <PasswordInput
-              label="Create Password"
-              autoComplete="new-password"
-              placeholder="Min. 8 characters"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <PasswordInput
+                label="Create Password"
+                autoComplete="new-password"
+                placeholder="8+ chars, capital, number, symbol"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              {/* The rule, shown while they type rather than after the
+                  request comes back rejected. "Min. 8 characters" was the
+                  whole of the old guidance, and it was not the rule. */}
+              <span
+                style={{
+                  fontSize: 11,
+                  lineHeight: 1.5,
+                  color: !password
+                    ? "var(--muted)"
+                    : passwordProblem(password)
+                      ? "var(--danger)"
+                      : "var(--green)",
+                }}
+              >
+                {!password
+                  ? PASSWORD_HINT
+                  : (passwordProblem(password) ?? "Looks good.")}
+              </span>
+            </div>
             <PasswordInput
               label="Confirm Password"
               autoComplete="new-password"

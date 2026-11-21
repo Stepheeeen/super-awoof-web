@@ -6,6 +6,7 @@ import axios from "axios";
 import { Button } from "@/components/Button";
 import { ToastProvider, useToast } from "@/context/ToastContext";
 import { baseUrl } from "@/lib/constants";
+import { apiErrorMessage } from "@/lib/apiError";
 
 function ForgotPasswordOTPForm() {
   const router = useRouter();
@@ -65,7 +66,7 @@ function ForgotPasswordOTPForm() {
         setTimeout(() => router.push("/auth/update-password"), 1200);
       }
     } catch (error: any) {
-      showToast(error.response?.data?.message || "Invalid or expired code. Please try again.", "error");
+      showToast(apiErrorMessage(error, "Invalid or expired code. Please try again."), "error");
     } finally {
       setLoading(false);
     }

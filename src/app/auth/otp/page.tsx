@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
 import { ToastProvider, useToast } from "@/context/ToastContext";
 import { baseUrl, setTokens, setUser } from "@/lib/constants";
+import { apiErrorMessage } from "@/lib/apiError";
 
 // Accounts created for someone who subscribed on the handset carry this until
 // they tell us their name. Kept in step with the API.
@@ -119,7 +120,7 @@ function OTPForm() {
         }
       }
     } catch (error: any) {
-      showToast(error.response?.data?.message || "Invalid or expired code. Please try again.", "error");
+      showToast(apiErrorMessage(error, "Invalid or expired code. Please try again."), "error");
     } finally {
       setLoading(false);
     }

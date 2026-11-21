@@ -9,6 +9,7 @@ import { baseUrl, getAccessToken, getUser } from "@/lib/constants";
 import { canDeposit } from "@/lib/features";
 import { WithdrawModal, WithdrawPayload } from "@/components/WithdrawModal";
 import { ArrowDownLeft, ArrowUpRight, History } from "lucide-react";
+import { apiErrorMessage } from "@/lib/apiError";
 
 function WalletContent() {
   const router = useRouter();
@@ -57,12 +58,33 @@ function WalletContent() {
         payload,
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      showToast(res?.data?.message || "Withdrawal Successful!", "success");
+      /**
+       * Deliberately not "Withdrawal Successful!".
+       *
+       * A withdrawal lands as `pending` and waits for an admin to approve and
+       * settle it by hand -- Paystack third-party transfers are blocked while
+       * the business is inactive. Nothing has been paid at this point and no
+       * money has moved. Telling a player it succeeded sends them to their
+       * bank app expecting a credit, and when it is not there hours later the
+       * conclusion they reach is that they have been robbed.
+       *
+       * No timeframe and no "we'll text you" promise until both are real.
+       */
+      showToast(
+        `Request received. We're reviewing your ₦${payload.amount.toLocaleString()} withdrawal. Track it under Transaction History.`,
+        "success",
+      );
       setShowModal(false);
       refreshWallet();
       return true;
     } catch (error: any) {
-      showToast(error.response?.data?.message || "Withdrawal failed.", "error");
+      showToast(
+        apiErrorMessage(
+          error,
+          "Couldn't submit that withdrawal. Check your account details and try again.",
+        ),
+        "error",
+      );
       return false;
     } finally {
       setLoading(false);

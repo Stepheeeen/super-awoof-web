@@ -7,6 +7,7 @@ import { Input, PasswordInput } from "@/components/Input";
 import { Button } from "@/components/Button";
 import { ToastProvider, useToast } from "@/context/ToastContext";
 import { baseUrl, setTokens, setUser } from "@/lib/constants";
+import { apiErrorMessage } from "@/lib/apiError";
 
 function SignInEmailForm() {
   const router = useRouter();
@@ -34,7 +35,7 @@ function SignInEmailForm() {
       showToast("Welcome back!", "success");
       setTimeout(() => router.push("/dashboard"), 1000);
     } catch (error: any) {
-      const msg = error.response?.data?.message || "An error occurred. Try again.";
+      const msg = apiErrorMessage(error, "An error occurred. Try again.");
       if (msg === "Please verify your account in order to login") {
         showToast("Account unverified. Sending verification code...", "error");
         try {
@@ -46,7 +47,7 @@ function SignInEmailForm() {
           showToast("Verification code sent to your email!", "success");
           setTimeout(() => router.push("/auth/otp"), 1200);
         } catch (otpErr: any) {
-          showToast(otpErr.response?.data?.message || "Failed to send verification code. Try again.", "error");
+          showToast(apiErrorMessage(otpErr, "Failed to send verification code. Try again."), "error");
         }
       } else {
         showToast(msg, "error");

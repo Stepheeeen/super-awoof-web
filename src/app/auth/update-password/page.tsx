@@ -7,6 +7,8 @@ import { PasswordInput } from "@/components/Input";
 import { Button } from "@/components/Button";
 import { ToastProvider, useToast } from "@/context/ToastContext";
 import { baseUrl } from "@/lib/constants";
+import { passwordProblem } from "@/lib/password";
+import { apiErrorMessage } from "@/lib/apiError";
 
 const UPDATE_URL = `${baseUrl}/account/update/password`;
 
@@ -32,6 +34,14 @@ function UpdatePasswordForm() {
       showToast("Please fill in all fields.", "error");
       return;
     }
+    // The API applies the same rule here as at signup, so checking it first
+    // means the reason is shown against the field instead of coming back as
+    // "Validation failed" after the round trip.
+    const pwProblem = passwordProblem(newPassword);
+    if (pwProblem) {
+      showToast(pwProblem, "error");
+      return;
+    }
     if (newPassword !== confirmPassword) {
       showToast("New passwords do not match.", "error");
       return;
@@ -51,7 +61,7 @@ function UpdatePasswordForm() {
         setTimeout(() => router.push("/auth/signin"), 1200);
       }
     } catch (error: any) {
-      showToast(error.response?.data?.message || "An error occurred. Please try again.", "error");
+      showToast(apiErrorMessage(error, "An error occurred. Please try again."), "error");
     } finally {
       setLoading(false);
     }
